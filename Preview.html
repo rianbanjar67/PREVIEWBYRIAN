@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HTML Studio Pro - Fast</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code&family=Inter:wght@400;700&display=swap');
+        
+        :root {
+            --bg: #000000;
+            --panel: #0a0a0a;
+            --accent: #2563eb;
+            --speed: 0.2s; /* Animasi 0.2 detik */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: #ffffff;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .editor-font { font-family: 'Fira Code', monospace; }
+
+        /* Animasi Inti */
+        .fade-move {
+            transition: all var(--speed) ease-out;
+        }
+
+        .view-hidden {
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(5px);
+            pointer-events: none;
+        }
+
+        .view-show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .active-tab {
+            background-color: var(--accent);
+            color: white !important;
+        }
+
+        #preview-frame {
+            background: white;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Scrollbar Minimalis */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #333; }
+    </style>
+</head>
+<body>
+
+    <header id="header-ui" class="bg-[#0a0a0a] border-b border-white/10 px-4 py-3 flex justify-between items-center z-50 fade-move">
+        <span class="font-bold text-[10px] tracking-widest uppercase text-gray-400">Studio Pro</span>
+        <button id="btn-save" onclick="handleSave()" class="bg-blue-600 px-6 py-1.5 rounded text-[10px] font-bold uppercase active:scale-90 fade-move">
+            Simpan
+        </button>
+    </header>
+
+    <nav id="nav-ui" class="flex bg-[#050505] border-b border-white/5 z-50 fade-move">
+        <button onclick="changeView('files')" id="tab-files" class="flex-1 py-3 text-[10px] font-bold uppercase text-gray-500">Berkas</button>
+        <button onclick="changeView('editor')" id="tab-editor" class="flex-1 py-3 text-[10px] font-bold uppercase active-tab">Editor</button>
+        <button onclick="changeView('preview')" id="tab-preview" class="flex-1 py-3 text-[10px] font-bold uppercase text-gray-500">Preview</button>
+    </nav>
+
+    <div class="flex-1 relative overflow-hidden bg-black">
+        
+        <main id="view-editor" class="absolute inset-0 flex flex-col fade-move view-show">
+            <div class="bg-[#0a0a0a] px-4 py-1.5 flex justify-between border-b border-white/5 items-center">
+                <span id="active-name" class="text-[9px] text-blue-400 font-mono">index.html</span>
+                <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+            </div>
+            <textarea id="code-area" class="flex-1 p-4 editor-font text-[14px] bg-black text-gray-300 outline-none resize-none leading-relaxed" spellcheck="false" placeholder="Ketik kode HTML..."></textarea>
+        </main>
+
+        <section id="view-preview" class="absolute inset-0 z-10 bg-white fade-move view-hidden">
+            <iframe id="preview-frame"></iframe>
+            <button onclick="changeView('editor')" class="fixed bottom-6 right-6 bg-blue-600 text-white px-6 py-3 rounded-full font-bold text-[10px] uppercase shadow-2xl active:scale-90 fade-move">
+                Kembali
+            </button>
+        </section>
+
+        <section id="view-files" class="absolute inset-0 z-20 bg-black flex flex-col fade-move view-hidden">
+            <div class="p-4 bg-[#0a0a0a] border-b border-white/10 flex justify-between items-center">
+                <span class="font-bold text-[11px] text-blue-500 tracking-widest uppercase">Penyimpanan</span>
+                <button onclick="newFile()" class="bg-blue-600 px-4 py-1.5 rounded text-[10px] font-bold uppercase active:scale-90">Baru +</button>
+            </div>
+            
+            <div id="list-container" class="p-4 flex-1 overflow-y-auto space-y-3"></div>
+
+            <div class="p-4 bg-[#050505] border-t border-white/5">
+                <button onclick="changeView('editor')" class="w-full py-3 bg-[#111] text-[10px] font-bold uppercase tracking-widest rounded">Tutup</button>
+            </div>
+        </section>
+
+    </div>
+
+    <div id="modal-save" class="fixed inset-0 bg-black/90 z-[100] hidden flex items-center justify-center p-6 fade-move opacity-0">
+        <div class="bg-[#0a0a0a] border border-white/10 w-full max-w-xs rounded-lg shadow-2xl">
+            <div class="p-6">
+                <p class="text-[9px] font-bold text-gray-500 mb-2 uppercase">Nama File Baru:</p>
+                <input type="text" id="name-input" class="w-full bg-black border border-white/10 p-3 text-white text-sm outline-none focus:border-blue-600" placeholder="index.html">
+            </div>
+            <div class="flex border-t border-white/5">
+                <button onclick="closeModal('modal-save')" class="flex-1 p-4 text-[10px] font-bold text-gray-500 uppercase">Batal</button>
+                <button onclick="confirmSave()" class="flex-1 p-4 bg-blue-600 text-white text-[10px] font-bold uppercase">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-delete" class="fixed inset-0 bg-black/95 z-[200] hidden flex items-center justify-center p-6 fade-move opacity-0">
+        <div class="bg-[#0a0a0a] border border-red-900/30 w-full max-w-xs rounded-lg overflow-hidden shadow-2xl">
+            <div class="p-10 text-center">
+                <p class="text-xs font-bold text-white uppercase tracking-widest">APAKAH ANDA INGIN MENGHAPUSNYA?</p>
+            </div>
+            <div class="flex border-t border-white/5">
+                <button onclick="closeModal('modal-delete')" class="flex-1 p-4 text-[10px] font-bold text-gray-500 uppercase">TIDAK</button>
+                <button id="del-yes" class="flex-1 p-4 bg-red-600 text-white text-[10px] font-bold uppercase">IYA</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('studio_fast_v5')) || [];
+        let curId = null;
+        let delTargetId = null;
+        const codeArea = document.getElementById('code-area');
+
+        window.onload = () => {
+            renderList();
+            if (db.length > 0) openFile(db[0].id);
+        };
+
+        function changeView(view) {
+            const editor = document.getElementById('view-editor');
+            const preview = document.getElementById('view-preview');
+            const files = document.getElementById('view-files');
+            const header = document.getElementById('header-ui');
+            const nav = document.getElementById('nav-ui');
+
+            // Reset Tabs
+            ['tab-files', 'tab-editor', 'tab-preview'].forEach(t => document.getElementById(t).classList.remove('active-tab'));
+
+            if (view === 'files') {
+                files.classList.replace('view-hidden', 'view-show');
+                header.classList.add('view-hidden');
+                nav.classList.add('view-hidden');
+                renderList();
+            } else if (view === 'editor') {
+                editor.classList.replace('view-hidden', 'view-show');
+                preview.classList.replace('view-show', 'view-hidden');
+                files.classList.replace('view-show', 'view-hidden');
+                header.classList.remove('view-hidden');
+                nav.classList.remove('view-hidden');
+                document.getElementById('tab-editor').classList.add('active-tab');
+            } else if (view === 'preview') {
+                preview.classList.replace('view-hidden', 'view-show');
+                header.classList.remove('view-hidden');
+                nav.classList.remove('view-hidden');
+                document.getElementById('tab-preview').classList.add('active-tab');
+                runPreview();
+            }
+        }
+
+        function runPreview() {
+            const frame = document.getElementById('preview-frame');
+            const blob = new Blob([codeArea.value], { type: 'text/html' });
+            frame.src = URL.createObjectURL(blob);
+        }
+
+        function renderList() {
+            const container = document.getElementById('list-container');
+            container.innerHTML = db.map(f => `
+                <div class="flex gap-2">
+                    <div onclick="openFile('${f.id}')" class="flex-1 bg-[#0a0a0a] p-4 border border-white/5 rounded flex justify-between items-center cursor-pointer active:bg-blue-900/10">
+                        <span class="text-[11px] font-bold uppercase tracking-tight">${f.name}</span>
+                        <span class="text-[8px] text-blue-500 font-bold uppercase">Buka</span>
+                    </div>
+                    <button onclick="askDelete('${f.id}')" class="bg-red-600/10 border border-red-600/20 text-red-500 px-4 rounded font-bold text-[9px] uppercase active:bg-red-600 active:text-white fade-move">
+                        Hapus
+                    </button>
+                </div>
+            `).join('') || '<p class="text-center py-20 text-[10px] uppercase opacity-20 tracking-widest">Kosong</p>';
+        }
+
+        function openFile(id) {
+            const f = db.find(x => x.id === id);
+            if (f) {
+                curId = id;
+                codeArea.value = f.content;
+                document.getElementById('active-name').innerText = f.name;
+                changeView('editor');
+            }
+        }
+
+        function handleSave() {
+            if (!codeArea.value.trim()) return;
+            const f = db.find(x => x.id === curId);
+            if (f) {
+                f.content = codeArea.value;
+                localStorage.setItem('studio_fast_v5', JSON.stringify(db));
+                feedback('TERSAVE');
+            } else {
+                openModal('modal-save');
+            }
+        }
+
+        function confirmSave() {
+            const input = document.getElementById('name-input');
+            const name = input.value.trim() || "proyek.html";
+            const newF = { id: Date.now().toString(), name: name, content: codeArea.value };
+            db.unshift(newF);
+            curId = newF.id;
+            localStorage.setItem('studio_fast_v5', JSON.stringify(db));
+            document.getElementById('active-name').innerText = name;
+            input.value = "";
+            closeModal('modal-save');
+            changeView('editor');
+        }
+
+        function newFile() {
+            curId = null;
+            codeArea.value = "";
+            document.getElementById('active-name').innerText = "berkas-baru.html";
+            changeView('editor');
+        }
+
+        function askDelete(id) {
+            delTargetId = id;
+            openModal('modal-delete');
+            document.getElementById('del-yes').onclick = executeDelete;
+        }
+
+        function executeDelete() {
+            db = db.filter(x => x.id !== delTargetId);
+            localStorage.setItem('studio_fast_v5', JSON.stringify(db));
+            if (curId === delTargetId) newFile();
+            renderList();
+            closeModal('modal-delete');
+        }
+
+        function openModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden');
+            setTimeout(() => m.classList.replace('opacity-0', 'opacity-100'), 10);
+        }
+
+        function closeModal(id) {
+            const m = document.getElementById(id);
+            m.classList.replace('opacity-100', 'opacity-0');
+            setTimeout(() => m.classList.add('hidden'), 200);
+        }
+
+        function feedback(txt) {
+            const b = document.getElementById('btn-save');
+            const old = b.innerText;
+            b.innerText = txt;
+            b.style.background = "#059669";
+            setTimeout(() => { b.innerText = old; b.style.background = ""; }, 1000);
+        }
+    </script>
+</body>
+</html>
